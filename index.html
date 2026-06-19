@@ -1,0 +1,416 @@
+<title>SCANDRA — Live Detection</title>
+<style>
+  :root {
+    --ground: #2A1428;
+    --ground-2: #1E0E1D;
+    --panel: #36193340;
+    --text: #F5F0E8;
+    --stone: #B5A898;
+    --sapphire: #4A7EC7;
+    --sapphire-deep: #2C5BA8;
+    --coral: #D66A52;
+    --line: rgba(245,240,232,0.10);
+    --serif: 'Cormorant Garamond', 'Hoefler Text', Georgia, 'Times New Roman', serif;
+    --sans: 'Montserrat', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: var(--sans);
+    background:
+      radial-gradient(1200px 700px at 78% -8%, #3a1c38 0%, transparent 55%),
+      radial-gradient(900px 600px at 0% 110%, #241126 0%, transparent 50%),
+      var(--ground);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.5;
+    padding: clamp(18px, 3.5vw, 44px);
+    overflow-x: hidden;
+  }
+  .wrap { max-width: 1140px; margin: 0 auto; }
+
+  /* ---- top bar ---- */
+  .bar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; flex-wrap: wrap; margin-bottom: clamp(18px, 3vw, 30px);
+  }
+  .brand { display: flex; align-items: baseline; gap: 14px; }
+  .wordmark {
+    font-family: var(--serif); font-weight: 700;
+    font-size: clamp(26px, 3.6vw, 40px); letter-spacing: 6px; color: var(--text);
+  }
+  .wordmark .dot { color: var(--coral); }
+  .tagline {
+    font-size: 10px; font-weight: 700; letter-spacing: 3px;
+    text-transform: uppercase; color: var(--stone);
+  }
+  .live {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 10px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase;
+    color: var(--text); border: 1px solid var(--line); border-radius: 999px;
+    padding: 7px 14px; background: rgba(0,0,0,0.18);
+  }
+  .live .pulse {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--coral);
+    box-shadow: 0 0 0 0 rgba(214,106,82,0.6); animation: ping 1.6s ease-out infinite;
+  }
+  @keyframes ping {
+    0% { box-shadow: 0 0 0 0 rgba(214,106,82,0.55); }
+    70%,100% { box-shadow: 0 0 0 9px rgba(214,106,82,0); }
+  }
+
+  /* ---- main grid ---- */
+  .stage { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; }
+  @media (max-width: 820px){ .stage { grid-template-columns: 1fr; } }
+
+  .card {
+    background:
+      linear-gradient(180deg, rgba(255,255,255,0.04), rgba(0,0,0,0.10)),
+      var(--ground-2);
+    border: 1px solid var(--line); border-radius: 16px;
+    padding: clamp(16px, 2vw, 22px);
+  }
+
+  .eyebrow {
+    font-size: 10px; font-weight: 700; letter-spacing: 2.5px;
+    text-transform: uppercase; color: var(--sapphire);
+  }
+  .monitor-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom: 10px; }
+  .monitor-head h2 {
+    font-family: var(--serif); font-weight: 600;
+    font-size: clamp(20px, 2.4vw, 27px); line-height: 1.1; margin-top: 4px;
+  }
+  .horse-id { text-align: right; font-size: 12px; color: var(--stone); }
+  .horse-id b { color: var(--text); display:block; font-size: 13px; letter-spacing:.5px; }
+
+  .status-chip {
+    display:inline-flex; align-items:center; gap:8px; padding:6px 12px; border-radius:999px;
+    font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase;
+    transition: all .5s ease;
+  }
+  .status-calm { background: rgba(74,126,199,0.14); color: var(--sapphire); border:1px solid rgba(74,126,199,0.35); }
+  .status-alert { background: rgba(214,106,82,0.16); color: var(--coral); border:1px solid rgba(214,106,82,0.45); }
+  .status-chip .glyph { font-size: 9px; }
+
+  canvas { width: 100%; height: auto; display:block; border-radius: 10px; }
+  .axis-note { display:flex; justify-content:space-between; font-size: 11px; color: var(--stone); margin-top: 8px; }
+  .swatch { display:inline-flex; align-items:center; gap:6px; }
+  .swatch i { width:18px; height:3px; border-radius:2px; display:inline-block; }
+
+  /* alert card */
+  .alert {
+    margin-top: 14px; border-left: 4px solid var(--coral);
+    background: rgba(214,106,82,0.10); border-radius: 0 10px 10px 0;
+    padding: 13px 16px; opacity: 0; transform: translateY(8px);
+    transition: opacity .6s ease, transform .6s ease;
+  }
+  .alert.show { opacity: 1; transform: translateY(0); }
+  .alert .row1 { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .alert .sev { font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--coral); font-size:12px; }
+  .alert .name { font-weight:700; font-size:14px; }
+  .alert .conf { color: var(--stone); font-size:12px; }
+  .alert .exp { font-size: 12.5px; color: rgba(245,240,232,0.82); margin-top: 6px; line-height:1.5; }
+
+  /* right column readouts */
+  .readouts { display:flex; flex-direction:column; gap: 12px; }
+  .vital {
+    display:flex; align-items:center; justify-content:space-between;
+    padding: 13px 15px; border-radius: 12px; border:1px solid var(--line);
+    background: rgba(0,0,0,0.16); transition: border-color .5s ease, background .5s ease;
+  }
+  .vital.hot { border-color: rgba(214,106,82,0.55); background: rgba(214,106,82,0.07); }
+  .vital .label { font-size: 11px; letter-spacing:1px; text-transform:uppercase; color: var(--stone); }
+  .vital .sub { font-size: 10.5px; color: rgba(181,168,152,0.7); margin-top:2px; }
+  .vital .val { font-family: var(--serif); font-weight:600; font-size: clamp(26px, 3.2vw, 34px); line-height:1; }
+  .vital .val small { font-family: var(--sans); font-size: 11px; font-weight:600; color: var(--stone); letter-spacing:.5px; }
+  .vital.hot .val { color: var(--coral); }
+  .vital .val .arrow { font-size: 14px; opacity:0; transition: opacity .4s; }
+  .vital.hot .val .arrow { opacity:1; }
+
+  /* proof strip */
+  .proof { margin-top: 16px; display:grid; grid-template-columns: repeat(4,1fr); gap:12px; }
+  @media (max-width: 720px){ .proof { grid-template-columns: repeat(2,1fr); } }
+  .stat { padding: 16px 16px 15px; }
+  .stat .num { font-family: var(--serif); font-weight:700; font-size: clamp(34px, 4.6vw, 46px); line-height:.95; }
+  .stat.s-sap .num { color: var(--sapphire); }
+  .stat.s-cor .num { color: var(--coral); }
+  .stat .cap { font-size: 11.5px; color: rgba(245,240,232,0.7); margin-top: 8px; line-height:1.45; }
+  .stat .cap b { color: var(--text); font-weight:600; }
+
+  .foot {
+    margin-top: 18px; display:flex; align-items:center; justify-content:space-between;
+    gap: 14px; flex-wrap: wrap;
+  }
+  .provenance { font-size: 11px; color: var(--stone); max-width: 760px; line-height:1.5; }
+  .replay {
+    font-family: var(--sans); font-size: 11px; font-weight:700; letter-spacing:2px; text-transform:uppercase;
+    color: var(--text); background: transparent; border:1px solid var(--line);
+    border-radius:999px; padding:9px 18px; cursor:pointer; transition: border-color .2s, color .2s;
+  }
+  .replay:hover, .replay:focus-visible { border-color: var(--sapphire); color: var(--sapphire); outline:none; }
+
+  @media (prefers-reduced-motion: reduce){
+    .pulse { animation: none; }
+  }
+</style>
+
+<div class="wrap">
+  <div class="bar">
+    <div class="brand">
+      <span class="wordmark">SCANDRA<span class="dot">.</span></span>
+      <span class="tagline">Detect Earlier. Treat Smarter.</span>
+    </div>
+    <span class="live"><span class="pulse"></span> Live detection</span>
+  </div>
+
+  <div class="stage">
+    <!-- MONITOR -->
+    <div class="card">
+      <div class="monitor-head">
+        <div>
+          <div class="eyebrow">Continuous monitoring</div>
+          <h2>Heart rate vs. the horse's own baseline</h2>
+        </div>
+        <div class="horse-id">
+          <b>Brisa</b>
+          PRE mare · 9 yr<br>dressage
+        </div>
+      </div>
+
+      <div style="margin:6px 0 12px;"><span id="status" class="status-chip status-calm"><span class="glyph">●</span> <span id="status-text">Within baseline</span></span></div>
+
+      <canvas id="trace" width="720" height="300" aria-label="Live heart-rate trace crossing out of the personal baseline band"></canvas>
+      <div class="axis-note">
+        <span class="swatch"><i style="background:#90be6d"></i> Personal normal (p10–p90)</span>
+        <span class="swatch"><i id="trace-swatch" style="background:#4A7EC7"></i> Live heart rate</span>
+        <span>last 6 h</span>
+      </div>
+
+      <div id="alert" class="alert">
+        <div class="row1">
+          <span class="sev">Urgent</span>
+          <span class="name">Early colic</span>
+          <span class="conf">confidence 87%</span>
+        </div>
+        <div class="exp">Heart rate has climbed and stayed high while activity stays low — the colic signature. Decoupled HR/movement over a 60-min window, well outside Brisa's learned normal.</div>
+      </div>
+    </div>
+
+    <!-- READOUTS -->
+    <div class="card">
+      <div class="eyebrow" style="margin-bottom:12px;">Live vitals</div>
+      <div class="readouts">
+        <div class="vital" id="v-hr">
+          <div><div class="label">Heart rate</div><div class="sub">resting band 30–44</div></div>
+          <div class="val"><span class="arrow">▲</span><span id="hr-val">36</span> <small>bpm</small></div>
+        </div>
+        <div class="vital" id="v-act">
+          <div><div class="label">Activity</div><div class="sub">standing / low</div></div>
+          <div class="val"><span id="act-val">Low</span></div>
+        </div>
+        <div class="vital" id="v-hrv">
+          <div><div class="label">HRV</div><div class="sub">vagal tone</div></div>
+          <div class="val"><span class="arrow">▼</span><span id="hrv-val">142</span> <small>ms</small></div>
+        </div>
+        <div class="vital" id="v-temp">
+          <div><div class="label">Skin temp</div><div class="sub">flank</div></div>
+          <div class="val"><span id="temp-val">33.1</span> <small>°C</small></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROOF -->
+  <div class="proof">
+    <div class="card stat s-sap">
+      <div class="num" data-to="0.97" data-dec="2">0.00</div>
+      <div class="cap"><b>ROC-AUC</b> — anomaly detection flags developing episodes against ground truth</div>
+    </div>
+    <div class="card stat s-cor">
+      <div class="num" data-to="100" data-suffix="%">0%</div>
+      <div class="cap"><b>of colic episodes caught</b> on held-out test windows</div>
+    </div>
+    <div class="card stat s-sap">
+      <div class="num" data-to="1" data-suffix="%">0%</div>
+      <div class="cap"><b>false-alarm rate</b> on healthy horses — specificity prevents alert fatigue</div>
+    </div>
+    <div class="card stat s-cor">
+      <div class="num" data-to="85" data-suffix="%">0%</div>
+      <div class="cap"><b>surgical-colic recall</b> from a model trained on <b>real</b> UCI veterinary data</div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <div class="provenance">Live trace shown on a literature-parameterized synthetic stream; anomaly detector measured at ROC-AUC 0.97 (pooled, 9,072 windows). Colic triage model trained &amp; tested on the real UCI Horse Colic dataset (Univ. of Guelph, n=368). No real wearable corpus exists yet — by design, the same pipeline ingests it the moment it does.</div>
+    <button class="replay" id="replay" type="button">↺ Replay</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  var canvas = document.getElementById('trace');
+  var ctx = canvas.getContext('2d');
+  var W = canvas.width, H = canvas.height;
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // baseline band (bpm -> y). map bpm range [20,90] to canvas.
+  var BPM_MIN = 20, BPM_MAX = 90;
+  function y(bpm){ return H - ((bpm - BPM_MIN)/(BPM_MAX-BPM_MIN))*(H-30) - 15; }
+  var bandLo = 30, bandHi = 44;
+
+  // timeline (ms): 0 calm -> climb -> alert -> hold
+  var T_CALM = 6000, T_CLIMB = 5000, T_ALERT = 2000, TOTAL = 20000;
+  var start = null, raf = null;
+  var seedShown = false, statsRun = false;
+
+  var statusEl = document.getElementById('status');
+  var statusTextEl = document.getElementById('status-text');
+  var alertEl = document.getElementById('alert');
+  var swatch = document.getElementById('trace-swatch');
+
+  // smooth pseudo-noise (no Math.random in render loop -> deterministic-ish)
+  function noise(t, f, a){ return (Math.sin(t*f)+Math.sin(t*f*1.7+1.3)*0.5)*a; }
+
+  // target hr at a given progress p in [0,1] across the whole window
+  function hrAt(tms){
+    if (tms < T_CALM){
+      return 36 + noise(tms*0.001, 2.1, 3);            // calm, inside band
+    } else if (tms < T_CALM + T_CLIMB){
+      var k = (tms - T_CALM)/T_CLIMB;                  // 0..1 climb
+      var ease = k*k*(3-2*k);
+      return 36 + ease*40 + noise(tms*0.001, 2.6, 2.5); // -> ~76
+    } else {
+      return 76 + noise(tms*0.001, 1.6, 3.5);          // high plateau
+    }
+  }
+
+  function drawFrame(elapsed){
+    ctx.clearRect(0,0,W,H);
+
+    // band
+    ctx.fillStyle = 'rgba(144,190,109,0.16)';
+    ctx.fillRect(0, y(bandHi), W, y(bandLo)-y(bandHi));
+    ctx.strokeStyle = 'rgba(144,190,109,0.35)';
+    ctx.lineWidth = 1; ctx.setLineDash([4,5]);
+    ctx.beginPath(); ctx.moveTo(0,y(bandHi)); ctx.lineTo(W,y(bandHi)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0,y(bandLo)); ctx.lineTo(W,y(bandLo)); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // gridlines
+    ctx.strokeStyle = 'rgba(245,240,232,0.05)';
+    for (var gy=0; gy<5; gy++){ var yy=30+gy*(H-45)/4; ctx.beginPath(); ctx.moveTo(0,yy); ctx.lineTo(W,yy); ctx.stroke(); }
+
+    // anomaly window shading once climb starts
+    var anomStartX = (T_CALM/TOTAL)*W;
+    if (elapsed > T_CALM){
+      var anomEndX = Math.min(W, (elapsed/TOTAL)*W);
+      ctx.fillStyle = 'rgba(214,106,82,0.10)';
+      ctx.fillRect(anomStartX, 15, anomEndX-anomStartX, H-30);
+    }
+
+    // trace up to elapsed
+    var N = 240;
+    var span = Math.min(elapsed, TOTAL);
+    ctx.lineWidth = 2.4; ctx.lineJoin='round';
+    // gradient color shift across the crossover
+    for (var seg=0; seg<2; seg++){
+      ctx.beginPath();
+      var begun=false;
+      for (var i=0;i<=N;i++){
+        var tms = (span)*(i/N);
+        var bpm = hrAt(tms);
+        var px = (tms/TOTAL)*W;
+        var py = y(bpm);
+        var hot = bpm > bandHi;
+        var thisSeg = hot?1:0;
+        if (thisSeg!==seg){ begun=false; continue; }
+        if(!begun){ ctx.moveTo(px,py); begun=true; } else ctx.lineTo(px,py);
+      }
+      ctx.strokeStyle = seg===0 ? '#4A7EC7' : '#D66A52';
+      ctx.stroke();
+    }
+
+    // leading dot
+    var lastBpm = hrAt(span);
+    var lx = (span/TOTAL)*W, ly = y(lastBpm);
+    var hot = lastBpm > bandHi;
+    ctx.beginPath(); ctx.arc(lx,ly,5,0,Math.PI*2);
+    ctx.fillStyle = hot?'#D66A52':'#4A7EC7'; ctx.fill();
+    ctx.beginPath(); ctx.arc(lx,ly,10,0,Math.PI*2);
+    ctx.fillStyle = hot?'rgba(214,106,82,0.18)':'rgba(74,126,199,0.18)'; ctx.fill();
+
+    return lastBpm;
+  }
+
+  function setVitals(bpm, elapsed){
+    document.getElementById('hr-val').textContent = Math.round(bpm);
+    var hot = elapsed > T_CALM + 800;
+    document.getElementById('v-hr').classList.toggle('hot', bpm>bandHi);
+    document.getElementById('v-hrv').classList.toggle('hot', hot);
+    document.getElementById('v-temp').classList.toggle('hot', elapsed > T_CALM+2500);
+    var hrv = hot ? Math.round(142 - Math.min(1,(elapsed-T_CALM)/T_CLIMB)*78) : 142;
+    document.getElementById('hrv-val').textContent = hrv;
+    var temp = (33.1 + (elapsed > T_CALM ? Math.min(1,(elapsed-T_CALM)/T_CLIMB)*1.4 : 0)).toFixed(1);
+    document.getElementById('temp-val').textContent = temp;
+    document.getElementById('act-val').textContent = 'Low';
+  }
+
+  function setStatus(elapsed){
+    var alertOn = elapsed > T_CALM + T_CLIMB - 400;
+    if (alertOn){
+      statusEl.className = 'status-chip status-alert';
+      statusTextEl.textContent = 'Anomaly detected';
+      alertEl.classList.add('show');
+      swatch.style.background = '#D66A52';
+      runStats();
+    } else {
+      statusEl.className = 'status-chip status-calm';
+      statusTextEl.textContent = elapsed > T_CALM ? 'Rising — watching' : 'Within baseline';
+    }
+  }
+
+  function runStats(){
+    if (statsRun) return; statsRun = true;
+    document.querySelectorAll('.stat .num').forEach(function(el){
+      var to = parseFloat(el.getAttribute('data-to'));
+      var dec = parseInt(el.getAttribute('data-dec')||'0',10);
+      var suffix = el.getAttribute('data-suffix')||'';
+      var t0=null, dur=900;
+      function step(ts){ if(!t0)t0=ts; var k=Math.min(1,(ts-t0)/dur); var e=1-Math.pow(1-k,3);
+        var v=(to*e); el.textContent = (dec? v.toFixed(dec): Math.round(v)) + suffix;
+        if(k<1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    });
+  }
+
+  function loop(ts){
+    if(!start) start = ts;
+    var elapsed = ts - start;
+    var bpm = drawFrame(elapsed);
+    setVitals(bpm, elapsed);
+    setStatus(elapsed);
+    if (elapsed < TOTAL + 1500){ raf = requestAnimationFrame(loop); }
+  }
+
+  function reset(){
+    if(raf) cancelAnimationFrame(raf);
+    start = null; statsRun = false;
+    alertEl.classList.remove('show');
+    document.querySelectorAll('.stat .num').forEach(function(el){
+      var dec=parseInt(el.getAttribute('data-dec')||'0',10); var suffix=el.getAttribute('data-suffix')||'';
+      el.textContent = (dec? (0).toFixed(dec):'0')+suffix;
+    });
+    document.querySelectorAll('.vital').forEach(function(v){v.classList.remove('hot');});
+    swatch.style.background = '#4A7EC7';
+    if (reduce){ // jump to end state
+      drawFrame(TOTAL); setVitals(76, TOTAL); setStatus(TOTAL);
+    } else {
+      raf = requestAnimationFrame(loop);
+    }
+  }
+
+  document.getElementById('replay').addEventListener('click', reset);
+  reset();
+})();
+</script>
